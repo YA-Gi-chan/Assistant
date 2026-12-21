@@ -43,10 +43,9 @@ if (form) {
     e.preventDefault();
     const name = form.name.value.trim();
     const email = form.email.value.trim();
-    const message = form.message.value.trim();
     const privacyAgree = form.querySelector('[name="privacy_agree"]')?.checked;
 
-    if (!name || !email || !message || !privacyAgree) {
+    if (!name || !email || !privacyAgree) {
       alert('必須項目をご入力のうえ、プライバシーポリシーに同意してください。');
       return;
     }
@@ -55,6 +54,9 @@ if (form) {
       alert('メールアドレスの形式をご確認ください。');
       return;
     }
+
+    const topics = [...form.querySelectorAll('[data-topic]:checked')].map((el) => el.value);
+    document.getElementById('topicsValue').value = topics.join('、') || '未選択';
 
     const submitBtn = form.querySelector('button[type="submit"]');
     submitBtn.disabled = true;
@@ -83,12 +85,12 @@ if (form) {
 
 // スクロールで要素を順に表示
 const revealTargets = document.querySelectorAll(
-  '.intro__grid, .owner-letter__intro, .owner-letter__message, .owner-letter__solution, .owner-letter__future, .owner-letter__closing, .section-heading, .strength__grid, .profile__grid, .voices__head, .price-block, .faq__inner, .contact__grid'
+  '.check__grid, .section-heading, .profile__grid, .voices__head, .faq__inner, .contact__grid'
 );
 revealTargets.forEach((element) => element.classList.add('reveal'));
 
 const staggerTargets = document.querySelectorAll(
-  '.owner-checks, .compare-grid, .future-grid, .pain__grid, .service-list, .works__grid, .voices__grid, .plan-intro, .price-cards, .flow__list'
+  '.compare-grid, .profile__strengths, .service-list, .works__grid, .voices__grid, .flow__list'
 );
 staggerTargets.forEach((element) => element.classList.add('reveal-stagger'));
 
@@ -136,4 +138,52 @@ if (header || scrollProgress) {
   };
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
+}
+
+// お悩みチェック：選んだ数を表示する
+const checkButtons = document.querySelectorAll('.check__list button');
+const checkResult = document.getElementById('checkResult');
+const checkCount = document.getElementById('checkCount');
+checkButtons.forEach((button) => {
+  button.addEventListener('click', () => {
+    button.setAttribute('aria-pressed', button.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    const count = document.querySelectorAll('.check__list button[aria-pressed="true"]').length;
+    checkCount.textContent = count;
+    checkResult.hidden = count === 0;
+  });
+});
+
+// 料金のタブ（JSが動かない環境では両方のプランがそのまま表示される）
+const priceTabs = document.getElementById('priceTabs');
+if (priceTabs) {
+  const tabs = [...priceTabs.querySelectorAll('[role="tab"]')];
+  const selectTab = (selected) => tabs.forEach((tab) => {
+    const active = tab === selected;
+    tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    tab.tabIndex = active ? 0 : -1;
+    document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+  });
+  priceTabs.hidden = false;
+  document.getElementById('pricing').classList.add('has-tabs');
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+      const next = tabs[(index + 1) % tabs.length];
+      selectTab(next);
+      next.focus();
+    });
+  });
+  selectTab(tabs[0]);
+}
+
+// 右下の相談ボタン：すでに相談ボタンがある場所では隠す
+const floatCta = document.getElementById('floatCta');
+if (floatCta && 'IntersectionObserver' in window) {
+  const visible = new Set();
+  const floatObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => (entry.isIntersecting ? visible.add(entry.target) : visible.delete(entry.target)));
+    floatCta.classList.toggle('is-shown', visible.size === 0);
+  });
+  document.querySelectorAll('.hero, .check, .pricing, .contact, .footer').forEach((element) => floatObserver.observe(element));
 }
