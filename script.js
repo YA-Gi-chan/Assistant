@@ -29,11 +29,12 @@ if (navToggle && nav) {
 
 // =====================================================================
 // お問い合わせフォームの送信先
-// FormSubmitの確認済み匿名エンドポイントを使用し、公開コードにメールアドレスを記載しません。
-const FORM_ENDPOINT = 'https://formsubmit.co/ajax/ba10fc3659ef9272dc23d67339193694';
+// Google Apps Script（スプレッドシートに記録＋メール通知）。公開コードにメールアドレスは記載しません。
+const FORM_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyQjkVtj12er2U_dKKvmetgCjdpPUkDPZ4seJ6XIyFy0o9yQfiI-7q4XQzjGlW9M5ZNCA/exec';
+const FORM_TIMEOUT = 45000;
 // =====================================================================
 
-// お問い合わせフォーム（FormSubmit経由でメール送信・ページ遷移なし）
+// お問い合わせフォーム（ページ遷移なし）
 const form = document.getElementById('contactForm');
 const thanks = document.getElementById('formThanks');
 const errorMsg = document.getElementById('formError');
@@ -64,19 +65,24 @@ if (form) {
     if (thanks) thanks.hidden = true;
     if (errorMsg) errorMsg.hidden = true;
 
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), FORM_TIMEOUT);
     try {
       const res = await fetch(FORM_ENDPOINT, {
         method: 'POST',
-        headers: { Accept: 'application/json' },
-        body: new FormData(form),
+        body: new URLSearchParams(new FormData(form)),
+        signal: controller.signal,
       });
-      if (!res.ok) throw new Error('送信に失敗しました');
+      // 受付側が「記録できた」と返したときだけ、お礼を表示する
+      const result = await res.json();
+      if (!res.ok || result.ok !== true) throw new Error('送信に失敗しました');
 
       if (thanks) thanks.hidden = false;
       form.reset();
     } catch (err) {
       if (errorMsg) errorMsg.hidden = false;
     } finally {
+      window.clearTimeout(timer);
       submitBtn.disabled = false;
       submitBtn.textContent = '無料相談を送信する';
     }
